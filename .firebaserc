@@ -1,0 +1,12 @@
+{
+  "projects": {
+    "default": "farmtech-397e0"
+  },
+  "targets": {
+    "farmtech-397e0": {
+      "hosting": {
+        "admin": ["farmtech-admin-e0dbd"]
+      }
+    }
+  }
+}

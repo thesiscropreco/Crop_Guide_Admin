@@ -1,0 +1,282 @@
+/* ==========================================================
+   Admin size override – matches dashboard.css sizing.
+   Import LAST on: Usermanage, Usercontent, ManageCropContents, Logs.
+   ========================================================== */
+
+/* Page scopes */
+/* A = usercontent / managecrop / logs   |   usermanage handled separately */
+
+/* ---------- SIDEBAR (desktop + tablet) ---------- */
+@media (min-width: 769px) {
+  :is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+    :is(.usercontent-admin-sidebar, .managecrop-admin-sidebar, .logs-admin-sidebar),
+  .usermanage-container > .sidebar {
+    flex: 0 0 285px;
+    width: 285px;
+    padding: 22px 14px 14px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1100px) {
+  :is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+    :is(.usercontent-admin-sidebar, .managecrop-admin-sidebar, .logs-admin-sidebar),
+  .usermanage-container > .sidebar {
+    flex-basis: 245px;
+    width: 245px;
+  }
+}
+
+/* ---------- BRAND ---------- */
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-brand, .managecrop-admin-brand, .logs-admin-brand),
+.usermanage-container .usermanage-brand {
+  align-items: center;
+  gap: 12px;
+  min-height: 96px;
+  margin: 0 4px 44px;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-brand-mark, .managecrop-admin-brand-mark, .logs-admin-brand-mark),
+.usermanage-container .usermanage-brand-mark {
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-brand-mark, .managecrop-admin-brand-mark, .logs-admin-brand-mark) svg,
+.usermanage-container .usermanage-brand-mark svg {
+  width: 37px;
+  height: 37px;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-brand, .managecrop-admin-brand, .logs-admin-brand) strong,
+.usermanage-container .usermanage-brand strong {
+  margin-top: 0;
+  font-size: 23px;
+  line-height: 1;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-brand, .managecrop-admin-brand, .logs-admin-brand) small,
+.usermanage-container .usermanage-brand small {
+  margin-top: 5px;
+  font-size: 14px;
+}
+
+/* ---------- NAV ---------- */
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-nav, .managecrop-admin-nav, .logs-admin-nav),
+.usermanage-container .usermanage-nav {
+  gap: 7px;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-nav, .managecrop-admin-nav, .logs-admin-nav) a,
+.usermanage-container .sidebar .usermanage-nav-item {
+  gap: 16px;
+  min-height: 48px;
+  padding: 0 14px;
+  font-size: 17px;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-nav, .managecrop-admin-nav, .logs-admin-nav) a svg,
+.usermanage-container .usermanage-nav-item svg {
+  flex: 0 0 25px;
+  width: 25px;
+  height: 25px;
+}
+
+/* ---------- SIDEBAR FOOTER ---------- */
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-sidebar-footer, .managecrop-admin-sidebar-footer, .logs-admin-sidebar-footer),
+.usermanage-container .usermanage-sidebar-footer {
+  gap: 8px;
+  padding: 12px 4px 0;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-profile, .managecrop-admin-profile, .logs-admin-profile),
+.usermanage-container .usermanage-admin {
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 8px;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-profile, .managecrop-admin-profile, .logs-admin-profile) img,
+.usermanage-container .usermanage-admin img {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-profile, .managecrop-admin-profile, .logs-admin-profile) strong,
+.usermanage-container .usermanage-admin strong {
+  font-size: 15px;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-profile, .managecrop-admin-profile, .logs-admin-profile) small,
+.usermanage-container .usermanage-admin small {
+  font-size: 12px;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-logout, .managecrop-admin-logout, .logs-admin-logout),
+.usermanage-container .sidebar .usermanage-logout {
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 8px;
+  font-size: 15px;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-logout, .managecrop-admin-logout, .logs-admin-logout) svg,
+.usermanage-container .usermanage-logout svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- MAIN AREA ---------- */
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-admin-main, .managecrop-admin-main, .logs-admin-main) {
+  padding: 40px 30px 48px;
+}
+
+.usermanage-container > .usermanage-main-content {
+  padding: 40px 30px 48px;
+  border-top: 10px solid #566f4b;
+}
+
+/* ---------- PAGE HEADINGS ---------- */
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-page-header, .managecrop-page-header, .logs-page-header) h1,
+.usermanage-container .usermanage-page-header h1 {
+  font-size: clamp(32px, 3.2vw, 43px);
+  line-height: 1.12;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-page-header, .managecrop-page-header, .logs-page-header) p,
+.usermanage-container .usermanage-title-block p {
+  font-size: 16px;
+}
+
+/* ---------- TOOLBAR (search, dropdowns, buttons) ---------- */
+.usercontent-admin-container .search-create-container input,
+.usercontent-admin-container .sort-dropdown,
+.managecrop-admin-container .managecrop-tools input,
+.logs-admin-container .logs-filters input,
+.logs-admin-container .logs-filters select {
+  height: 42px;
+  font-size: 14px;
+}
+
+.usercontent-admin-container .create-content-btn,
+.managecrop-admin-container .managecrop-add-btn {
+  min-height: 42px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+/* ---------- TABLES ---------- */
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-table, .logs-table) th {
+  height: 52px;
+  font-size: 15px;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-table, .logs-table) td,
+.usermanage-container .usermanage-table td {
+  padding: 15px 12px;
+  font-size: 14px;
+}
+
+:is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+  :is(.usercontent-table, .logs-table) th {
+  padding: 15px 12px;
+}
+
+.usermanage-container .usermanage-table th {
+  font-size: 15px;
+}
+
+/* Action buttons inside tables */
+.usercontent-admin-container .action-buttons button,
+.managecrop-row-actions button,
+.usermanage-action-btn {
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.managecrop-admin-main .managecrop-image-cell img {
+  width: 54px;
+  height: 54px;
+}
+
+/* ---------- PAGINATION ---------- */
+.usercontent-admin-container .pagination-info,
+.managecrop-pagination-info,
+.logs-pagination-info,
+.usermanage-pagination p {
+  font-size: 15px;
+}
+
+.usercontent-admin-container .pagination-btn,
+.managecrop-admin-container .managecrop-pagination-controls .pagination-btn,
+.logs-pagination-btn,
+.usermanage-page-btn {
+  min-width: 34px;
+  height: 34px;
+  font-size: 14px;
+}
+
+/* ---------- MOBILE: keep drawer widths consistent ---------- */
+@media (max-width: 768px) {
+  :is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+    :is(.usercontent-admin-sidebar, .managecrop-admin-sidebar, .logs-admin-sidebar),
+  .usermanage-container > .sidebar {
+    width: 285px;
+    padding: 22px 14px 14px;
+  }
+
+  :is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+    :is(.usercontent-admin-main, .managecrop-admin-main, .logs-admin-main),
+  .usermanage-container > .usermanage-main-content {
+    padding: 78px 18px 28px;
+    border-top-width: 7px;
+  }
+
+  :is(.usercontent-admin-container, .managecrop-admin-container, .logs-admin-container)
+    :is(.usercontent-admin-brand, .managecrop-admin-brand, .logs-admin-brand),
+  .usermanage-container .usermanage-brand {
+    margin-bottom: 30px;
+  }
+}
+
+.usercontent-admin-profile,
+.managecrop-admin-profile,
+.logs-admin-profile,
+.usermanage-admin {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #f7f7ed;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.usercontent-admin-profile:hover,
+.managecrop-admin-profile:hover,
+.logs-admin-profile:hover,
+.usermanage-admin:hover {
+  border-color: rgba(235, 239, 219, 0.65);
+  background: #8fa477;
+  color: #fff;
+}

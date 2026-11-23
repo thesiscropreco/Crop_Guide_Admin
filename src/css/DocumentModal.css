@@ -1,0 +1,255 @@
+/* Enhanced Document Modal Styles */
+.docs-modal {
+  max-width: 900px !important;
+  width: 95% !important;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.docs-modal-header {
+  padding: 20px 0 15px 0;
+  border-bottom: 2px solid #f0f0f0;
+  margin-bottom: 20px;
+}
+
+.docs-modal-header h2 {
+  margin: 0 0 8px 0;
+  color: #3e641b;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.docs-user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.docs-user-info strong {
+  font-size: 1.1rem;
+  color: #333;
+}
+
+.docs-user-info span {
+  font-size: 0.9rem;
+  color: #666;
+  font-style: italic;
+}
+
+.docs-file-info {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 20px;
+  border-left: 4px solid #3e641b;
+}
+
+.file-details {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.file-name {
+  font-size: 0.95rem;
+  color: #333;
+  font-weight: 500;
+  word-break: break-all;
+}
+
+.download-link {
+  background: #3e641b;
+  color: white;
+  padding: 8px 16px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.download-link:hover {
+  background: #316109;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(62, 100, 27, 0.3);
+}
+
+.docs-preview-container {
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.pdf-viewer {
+  width: 100%;
+}
+
+.pdf-fallback {
+  text-align: center;
+  padding: 15px;
+  background: #f8f9fa;
+  border-top: 1px solid #e9ecef;
+}
+
+.pdf-fallback p {
+  margin: 0 0 10px 0;
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.pdf-fallback-link {
+  color: #3e641b;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.pdf-fallback-link:hover {
+  text-decoration: underline;
+}
+
+.image-viewer {
+  text-align: center;
+  padding: 20px;
+}
+
+.image-error {
+  padding: 40px;
+  text-align: center;
+  color: #666;
+}
+
+.document-viewer, .unknown-file-viewer {
+  padding: 40px 20px;
+}
+
+.document-placeholder, .unknown-file-placeholder {
+  text-align: center;
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 40px 20px;
+  border: 2px dashed #ddd;
+}
+
+.document-icon, .unknown-file-icon {
+  font-size: 4rem;
+  margin-bottom: 16px;
+  opacity: 0.7;
+}
+
+.document-placeholder h3, .unknown-file-placeholder h3 {
+  margin: 0 0 12px 0;
+  color: #333;
+  font-size: 1.3rem;
+}
+
+.document-placeholder p, .unknown-file-placeholder p {
+  margin: 8px 0;
+  color: #666;
+  font-size: 0.95rem;
+}
+
+.view-document-btn {
+  display: inline-block;
+  background: #3e641b;
+  color: white;
+  padding: 12px 24px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 500;
+  margin-top: 16px;
+  transition: all 0.3s ease;
+}
+
+.view-document-btn:hover {
+  background: #316109;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(62, 100, 27, 0.3);
+}
+
+.file-type-info {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e9ecef;
+}
+
+.file-type-info small {
+  color: #999;
+  font-size: 0.8rem;
+}
+
+/* Mobile Responsive for Enhanced Document Modal */
+@media (max-width: 768px) {
+  .docs-modal {
+    width: 98% !important;
+    max-width: calc(100% - 16px) !important;
+    margin: 8px;
+  }
+  
+  .docs-modal-header {
+    padding: 15px 0 12px 0;
+  }
+  
+  .docs-modal-header h2 {
+    font-size: 1.3rem;
+  }
+  
+  .file-details {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+  
+  .file-name {
+    margin-bottom: 10px;
+    font-size: 0.9rem;
+  }
+  
+  .download-link {
+    padding: 10px 16px;
+    font-size: 0.9rem;
+  }
+  
+  .document-placeholder, .unknown-file-placeholder {
+    padding: 30px 15px;
+  }
+  
+  .document-icon, .unknown-file-icon {
+    font-size: 3rem;
+  }
+  
+  .document-placeholder h3, .unknown-file-placeholder h3 {
+    font-size: 1.2rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .docs-modal {
+    width: 98% !important;
+    margin: 4px;
+  }
+  
+  .docs-file-info {
+    padding: 12px;
+  }
+  
+  .file-name {
+    font-size: 0.85rem;
+  }
+  
+  .download-link {
+    padding: 8px 12px;
+    font-size: 0.85rem;
+  }
+  
+  .document-placeholder, .unknown-file-placeholder {
+    padding: 25px 10px;
+  }
+  
+  .view-document-btn {
+    padding: 10px 20px;
+    font-size: 0.9rem;
+  }
+}

@@ -1,0 +1,580 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+/* General Reset */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Inter', sans-serif;
+}
+
+/* Body with subtle background */
+body {
+  background: #f0f2f5;
+  min-height: 100vh;
+  position: relative;
+}
+
+/* Subtle background pattern */
+body::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image: 
+    radial-gradient(circle at 25% 25%, rgba(62, 100, 27, 0.03) 2px, transparent 2px),
+    radial-gradient(circle at 75% 75%, rgba(62, 100, 27, 0.03) 1px, transparent 1px);
+  background-size: 60px 60px, 40px 40px;
+  pointer-events: none;
+}
+
+/* Wrapper Styling */
+.login-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  padding: 20px;
+  position: relative;
+  z-index: 1;
+  background-size: cover;
+}
+
+/* Login Box with modern glassmorphism */
+.login-box {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  padding: 60px 50px;
+  border-radius: 25px;
+  box-shadow: 
+    0 25px 50px rgba(0, 0, 0, 0.1),
+    0 0 0 1px rgba(255, 255, 255, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  text-align: center;
+  width: 450px;
+  max-width: 90vw;
+  animation: slideInUp 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+/* Subtle glow effect */
+.login-box::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  right: -1px;
+  bottom: -1px;
+  background: rgba(62, 100, 27, 0.1);
+  border-radius: 26px;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.login-box:hover::before {
+  opacity: 1;
+}
+
+/* Animated Box enhancement */
+.animated-box {
+  animation: gentleFloat 8s ease-in-out infinite;
+  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+@keyframes gentleFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}
+
+.animated-box:hover {
+  transform: scale(1.02) translateY(-3px);
+  box-shadow: 
+    0 35px 60px rgba(0, 0, 0, 0.15),
+    0 0 0 1px rgba(255, 255, 255, 0.9),
+    0 0 40px rgba(62, 100, 27, 0.1);
+}
+
+/* Logo container */
+.logo-container {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 30px;
+  position: relative;
+}
+
+.logo {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: #cee5b7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: logoAppear 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  box-shadow: 
+    0 15px 35px rgba(62, 100, 27, 0.2),
+    0 5px 15px rgba(0, 0, 0, 0.1);
+  position: relative;
+  overflow: hidden;
+}
+
+.logo::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.2);
+  transform: skewX(-45deg);
+  transition: left 0.8s ease;
+}
+
+.logo:hover::before {
+  left: 100%;
+}
+
+.logo::after {
+  content: '🔒';
+  font-size: 32px;
+  position: relative;
+  z-index: 2;
+  filter: brightness(0) invert(1);
+}
+
+.enlarged-logo {
+  width: 120px;
+  height: 120px;
+}
+
+@keyframes logoAppear {
+  0% { 
+    transform: scale(0) rotate(-180deg); 
+    opacity: 0; 
+  }
+  60% { 
+    transform: scale(1.1) rotate(10deg); 
+    opacity: 1; 
+  }
+  100% { 
+    transform: scale(1) rotate(0deg); 
+    opacity: 1; 
+  }
+}
+
+/* Enhanced Typography */
+.login-title {
+  font-size: 32px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  color: #2d3748;
+  animation: fadeInUp 0.8s ease 0.3s both;
+  position: relative;
+}
+
+.login-title::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 80px;
+  height: 3px;
+  background: #3e641b;
+  border-radius: 2px;
+  animation: expandLine 0.8s ease 0.8s both;
+}
+
+@keyframes expandLine {
+  0% { width: 0; }
+  100% { width: 80px; }
+}
+
+.login-subtitle {
+  font-size: 16px;
+  color: #718096;
+  margin-bottom: 40px;
+  font-weight: 400;
+  animation: fadeInUp 0.8s ease 0.4s both;
+}
+
+.forgot-password {
+  font-size: 14px;
+  color: #3e641b;
+  margin-top: 20px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: all 0.3s ease;
+  position: relative;
+  animation: fadeInUp 0.8s ease 0.7s both;
+}
+
+.forgot-password::after {
+  content: '';
+  position: absolute;
+  width: 0;
+  height: 2px;
+  bottom: -4px;
+  left: 50%;
+  transition: all 0.3s ease;
+  transform: translateX(-50%);
+}
+
+.forgot-password:hover {
+  color: #2d4a14;
+  transform: translateY(-2px);
+}
+
+.forgot-password:hover::after {
+  width: 100%;
+}
+
+/* Enhanced Input Fields */
+.input-field {
+  width: 100%;
+  padding: 18px 20px;
+  margin-bottom: 25px;
+  border: 2px solid #e2e8f0;
+  border-radius: 15px;
+  font-size: 16px;
+  font-weight: 400;
+  background: rgba(255, 255, 255, 0.8);
+  color: #2d3748;
+  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  animation: fadeInUp 0.8s ease 0.5s both;
+  position: relative;
+}
+
+.input-field::placeholder {
+  color: #a0aec0;
+  font-weight: 400;
+}
+
+.input-field:focus {
+  outline: none;
+  border-color: #3e641b;
+  background: rgba(255, 255, 255, 1);
+  box-shadow: 
+    0 0 0 4px rgba(62, 100, 27, 0.1),
+    0 8px 25px rgba(62, 100, 27, 0.15);
+  transform: translateY(-3px);
+}
+
+.input-field:focus::placeholder {
+  color: #718096;
+}
+
+/* Enhanced Button */
+.login-button {
+  width: 100%;
+  padding: 18px;
+  background: #3e641b;
+  color: white;
+  font-size: 16px;
+  font-weight: 600;
+  border: none;
+  border-radius: 15px;
+  cursor: pointer;
+  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  position: relative;
+  overflow: hidden;
+  box-shadow: 
+    0 10px 30px rgba(62, 100, 27, 0.2),
+    0 1px 0 rgba(255, 255, 255, 0.2) inset;
+  animation: fadeInUp 0.8s ease 0.6s both;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.login-button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.1);
+  transition: left 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.login-button:hover::before {
+  left: 100%;
+}
+
+.login-button:hover {
+  transform: translateY(-4px);
+  background: #2d4a14;
+  box-shadow: 
+    0 15px 40px rgba(62, 100, 27, 0.3),
+    0 5px 15px rgba(0, 0, 0, 0.1),
+    0 1px 0 rgba(255, 255, 255, 0.3) inset;
+}
+
+.login-button:active {
+  transform: translateY(-2px);
+  transition: transform 0.1s ease;
+}
+
+/* Enhanced Animations */
+@keyframes slideInUp {
+  0% {
+    opacity: 0;
+    transform: translateY(60px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fadeInUp {
+  0% {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInScale {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Micro-interactions */
+.input-field:hover {
+  border-color: #3e641b;
+  background: rgba(255, 255, 255, 0.95);
+  transform: translateY(-1px);
+}
+
+.login-box:hover {
+  box-shadow: 
+    0 35px 70px rgba(0, 0, 0, 0.12),
+    0 0 0 1px rgba(255, 255, 255, 0.9),
+    inset 0 2px 0 rgba(255, 255, 255, 1);
+}
+
+/* Responsive Design */
+@media (max-width: 480px) {
+  .login-box {
+    padding: 40px 30px;
+    width: 95vw;
+    margin: 20px;
+  }
+  
+  .login-title {
+    font-size: 28px;
+  }
+  
+  .logo {
+    width: 80px;
+    height: 80px;
+  }
+  
+  .logo::after {
+    font-size: 28px;
+  }
+  
+  .input-field {
+    padding: 16px 18px;
+    font-size: 15px;
+  }
+  
+  .login-button {
+    padding: 16px;
+    font-size: 15px;
+  }
+}
+
+/* Loading state animation */
+.login-button.loading {
+  pointer-events: none;
+  opacity: 0.8;
+}
+
+.login-button.loading::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border: 2px solid transparent;
+  border-top: 2px solid white;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Additional polish */
+.login-box::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 25px 25px 0 0;
+}
+
+/* Smooth focus transitions */
+.input-field,
+.login-button,
+.forgot-password {
+  will-change: transform;
+}
+
+/* Better visual hierarchy */
+.login-title {
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.login-subtitle {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+/* 🔹 Forgot Password Link */
+.forgot-password {
+  font-size: 14px;
+  color: #316109;
+  cursor: pointer;
+  margin: 10px 20px;
+  top: -13px;
+  text-decoration: underline;
+  text-align: right;
+  display: block;
+  transition: color 0.3s ease;
+}
+
+.forgot-password:hover {
+  color: #316109;
+}
+
+/* 🔹 Modal Overlay */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 999;
+}
+
+/* 🔹 Modal Container */
+.modal-container {
+  background: #fff;
+  padding: 25px;
+  border-radius: 10px;
+  width: 350px;
+  text-align: center;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+.modal-container h2 {
+  margin-bottom: 10px;
+  color: #333;
+}
+
+.modal-desc {
+  font-size: 14px;
+  margin-bottom: 15px;
+  color: #666;
+}
+
+/* 🔹 Modal Input */
+.modal-input {
+  width: 90%;
+  padding: 10px;
+  margin-bottom: 15px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+/* 🔹 Modal Buttons */
+.modal-buttons {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.modal-btn {
+  background-color: #28a745;
+  color: #fff;
+  padding: 10px;
+  width: 48%;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: 0.3s;
+}
+
+.modal-btn:hover {
+  background-color: #218838;
+}
+
+.modal-close {
+  background-color: #dc3545;
+  color: #fff;
+  padding: 10px;
+  width: 48%;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: 0.3s;
+}
+
+.modal-close:hover {
+  background-color: #c82333;
+}
+
+/* 🔹 Success & Error Messages */
+.success-message {
+  color: #28a745;
+  font-size: 13px;
+  margin-top: 5px;
+}
+
+.error-message {
+  color: #dc3545;
+  font-size: 13px;
+  margin-top: 5px;
+}
+
+/* 🔹 Fade In Animation */
+@keyframes fadeIn {
+  from {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
