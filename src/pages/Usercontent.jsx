@@ -35,6 +35,7 @@ const GuidePageIcon = ({ name }) => {
     logout: "M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7",
   };
 
+
   return (
     <svg
       aria-hidden="true"
@@ -49,6 +50,37 @@ const GuidePageIcon = ({ name }) => {
     </svg>
   );
 };
+
+const categoryStyle = (category) => {
+  const key = (category || "").toLowerCase();
+
+  if (!category || category === "N/A") {
+    return { background: "#f1f5f9", color: "#64748b", border: "1px solid #cbd5e1" };
+  }
+  if (key.includes("vegetable") || key.includes("gulay")) {
+    return {
+      background: "linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%)",
+      color: "#15803d",
+      border: "1px solid #86efac",
+    };
+  }
+  if (key.includes("fruit") || key.includes("prutas")) {
+    return {
+      background: "linear-gradient(135deg, #fed7aa 0%, #fdba74 100%)",
+      color: "#7c2d12",
+      border: "1px solid #fb923c",
+    };
+  }
+
+  let hue = 0;
+  for (const ch of key) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+  return {
+    background: `hsl(${hue} 70% 92%)`,
+    color: `hsl(${hue} 55% 28%)`,
+    border: `1px solid hsl(${hue} 55% 70%)`,
+  };
+};
+
 
 export default function UserContent() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -235,8 +267,8 @@ export default function UserContent() {
         `guides/images/${safeCategory}/${Date.now()}_${imageFile.name}`
       );
 
-      await uploadBytes(pdfRef, pdfFile);
-      await uploadBytes(imageRef, imageFile);
+      await uploadBytes(pdfRef, pdfFile, { contentType: "application/pdf" });
+      await uploadBytes(imageRef, imageFile, { contentType: imageFile.type });
 
       const pdfURL = await getDownloadURL(pdfRef);
       const imgURL = await getDownloadURL(imageRef);
@@ -334,15 +366,14 @@ export default function UserContent() {
       if (pdfFile) {
         if (pdfURL) await deleteObject(ref(storage, pdfURL));
         const pdfRef = ref(storage, `guides/pdfs/${pdfFile.name}`);
-        await uploadBytes(pdfRef, pdfFile);
+await uploadBytes(pdfRef, pdfFile, { contentType: "application/pdf" });
         updatedPdfURL = await getDownloadURL(pdfRef);
       }
       // If new image uploaded, replace old
       if (imageFile) {
         if (imgURL) await deleteObject(ref(storage, imgURL));
         const imgRef = ref(storage, `guides/images/${imageFile.name}`);
-        await uploadBytes(imgRef, imageFile);
-        updatedImgURL = await getDownloadURL(imgRef);
+await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        updatedImgURL = await getDownloadURL(imgRef);
       }
 
       await updateDoc(doc(db, "guide_data", editingContent.id), {
@@ -521,8 +552,8 @@ export default function UserContent() {
                 <tr key={c.id}>
                   <td>{c.title}</td>
                   <td>
-                    <span className={`category-badge ${c.category?.toLowerCase() || 'unknown'}`}>
-                      {c.category || 'N/A'}
+                      <span className="category-badge" style={categoryStyle(c.category)}>                    
+                          {c.category || 'N/A'}
                     </span>
                   </td>
                   <td>{c.cropName}</td>
@@ -630,62 +661,86 @@ export default function UserContent() {
       </main>
 
       {/* View Modal */}
-      {viewingContent && (
-        <div className="modal-overlay" onClick={() => setViewingContent(null)}>
-          <div
-            className="modal-box view-content"
-            onClick={(e) => e.stopPropagation()}
+{viewingContent && (
+  <div className="modal-overlay" onClick={() => setViewingContent(null)}>
+    <div
+      className="modal-box view-content view-modal"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="view-header">
+        <div className="view-title">
+          <h2>{viewingContent.title}</h2>
+          <span className="category-badge" style={categoryStyle(viewingContent.category)}>
+            {viewingContent.category || "N/A"}
+          </span>
+        </div>
+        <div className="view-header-actions">
+          <button
+            className="btn edit"
+            onClick={() => {
+              openEditModal(viewingContent);
+              setViewingContent(null);
+            }}
           >
-            <div className="modal-header-actions">
-              <button
-                className="btn edit"
-                onClick={() => {
-                  openEditModal(viewingContent);
-                  setViewingContent(null);
-                }}
-              >
-                Edit
-              </button>
-              <button
-                className="close-btn"
-                onClick={() => setViewingContent(null)}
-              >
-                ×
-              </button>
-              
+            Edit
+          </button>
+          <button
+            className="close-btn"
+            onClick={() => setViewingContent(null)}
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+      </div>
+
+      <div className="view-body">
+        <div className="view-details">
+          {viewingContent.imgURL && (
+            <img
+              className="view-thumb"
+              src={viewingContent.imgURL}
+              alt={viewingContent.title}
+            />
+          )}
+          <div className="view-info">
+            <div className="view-meta">
+              <div>
+                <span className="view-label">Crop Type</span>
+                <span>{viewingContent.cropName || "—"}</span>
+              </div>
+              <div>
+                <span className="view-label">Created</span>
+                <span>{viewingContent.date || "—"}</span>
+              </div>
             </div>
-            <h2>{viewingContent.title}</h2>
-            <p>
-              <strong>Category:</strong>
-              <span className={`category-badge ${viewingContent.category?.toLowerCase() || 'unknown'}`}>
-                {viewingContent.category || 'N/A'}
-              </span>
-            </p>
-            <p>
-              <strong>Crop Type:</strong> {viewingContent.cropName}
-            </p>
-            <p>
-              <strong>Description:</strong> {viewingContent.description}
-            </p>
-            <p>
-              <strong>Date:</strong> {viewingContent.date}
-            </p>
-            <div className="pdf-display">
-              <strong>PDF:</strong>
-              {viewingContent.pdfURL ? (
-                <iframe
-                  src={viewingContent.pdfURL}
-                  width="100%"
-                  height="500px"
-                  title="PDF Preview"
-                />
-              ) : (
-                <p>No PDF</p>
-              )}
-            </div>
+            <span className="view-label">Description</span>
+            <p className="view-description">{viewingContent.description || "—"}</p>
           </div>
         </div>
-      )}
+
+        <div className="pdf-display">
+          <div className="pdf-display-header">
+            <strong>PDF Guide</strong>
+            {viewingContent.pdfURL && (
+              <a href={viewingContent.pdfURL} target="_blank" rel="noopener noreferrer">
+                Open in new tab ↗
+              </a>
+            )}
+          </div>
+          {viewingContent.pdfURL ? (
+            <iframe
+              src={`${viewingContent.pdfURL}#view=FitH`}
+              title="PDF Preview"
+            />
+          ) : (
+            <p className="pdf-empty">No PDF uploaded for this guide.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  </div>
+)}
 
       {/* Edit Modal */}
       {editingContent && (
