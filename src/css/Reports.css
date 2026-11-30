@@ -54,16 +54,19 @@
 .reports-header h1 {
   margin: 0;
   color: #586f4a;
-  font-size: 58px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(29px, 3vw, 39px);
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1.12;
+  white-space: nowrap;
 }
 
 .reports-header p {
-  margin: 5px 0 15px;
+  margin: 3px 0 15px;
   color: #596b4d;
-  font-size: 28px;
-  line-height: 1.2;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  line-height: normal;
 }
 
 .filter-wrapper {
@@ -486,12 +489,13 @@
 
   .reports-header h1 {
     margin-left: 43px;
-    font-size: 36px;
+    font-size: 30px;
   }
 
   .reports-header p {
     margin-top: 4px;
-    font-size: 20px;
+    margin-left: 43px;
+    font-size: 15px;
   }
 
   .filter-wrapper {
@@ -643,5 +647,63 @@
     padding: 0;
     border: 0;
     background: #fff;
+  }
+}
+
+/* Pagination: scoped so other pages' .pagination-btn styles can't override it */
+.reports-container .reports-table-footer .pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.reports-container .pagination-btn,
+.reports-container .pagination-btn:disabled {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1;
+  color: #52664a;
+  border: 1px solid #d4ddc9;
+  border-radius: 8px;
+  background: rgba(248, 249, 242, 0.72);
+  box-shadow: none;
+  transform: none;
+  cursor: pointer;
+}
+
+.reports-container .pagination-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.reports-container .pagination-btn:not(:disabled):hover {
+  background: #e3e9d6;
+  transform: none;
+}
+
+.reports-container .pagination-btn.current-page {
+  color: #41553c;
+  font-weight: 700;
+  border-color: #aab99b;
+  background: #aab99b;
+}
+
+@media (max-width: 760px) {
+  .reports-container .pagination-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    font-size: 20px;
   }
 }

@@ -168,18 +168,27 @@ emailjs.send(
 };
 
   // Filter + paginate
-  const filtered = users.filter((u) => {
-    const matchesSearch = `${u.firstName || ""} ${u.lastName || ""} ${u.email || ""} ${u.mobile || ""}`
-      .toLowerCase()
-      .includes(searchTerm.toLowerCase());
-    const matchesLocation =
-      selectedLocation === "All" ||
-      (u.location && u.location.toUpperCase() === selectedLocation);
-    const matchesStatus =
-      selectedStatus === "All" ||
-      (u.status || "Pending").toLowerCase() === selectedStatus.toLowerCase();
-    return matchesSearch && matchesLocation && matchesStatus;
-  });
+ const normalizeLocation = (value) => (value || "").trim().toLowerCase();
+
+const filtered = users.filter((u) => {
+  const matchesSearch = `${u.firstName || ""} ${u.lastName || ""} ${u.email || ""} ${u.mobile || ""}`
+    .toLowerCase()
+    .includes(searchTerm.toLowerCase());
+  const matchesLocation =
+    selectedLocation === "All" ||
+    normalizeLocation(u.location) === normalizeLocation(selectedLocation);
+  const matchesStatus =
+    selectedStatus === "All" ||
+    (u.status || "Pending").toLowerCase() === selectedStatus.toLowerCase();
+  return matchesSearch && matchesLocation && matchesStatus;
+});
+const locationMap = new Map();
+users.forEach((user) => {
+  const raw = (user.location || "").trim();
+  if (raw && !locationMap.has(raw.toLowerCase())) {
+    locationMap.set(raw.toLowerCase(), raw);
+  }
+});
   const locations = [
     "All",
     ...new Set(

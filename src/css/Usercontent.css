@@ -1234,7 +1234,7 @@
 }
 
 .usercontent-page-header h1 {
-  margin: 0 0 3px;
+  margin: 0;
   color: #566f4b;
   font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(29px, 3vw, 39px);
@@ -1243,7 +1243,7 @@
 }
 
 .usercontent-page-header p {
-  margin: 3px 0 0;
+  margin: 3px 0 15px;
   color: #637a56;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 15px;
@@ -1558,7 +1558,13 @@
   }
 
   .usercontent-page-header h1 {
+    margin-left: 43px;
     font-size: 30px;
+  }
+
+  .usercontent-page-header p {
+    margin-top: 4px;
+    margin-left: 43px;
   }
 
   .usercontent-admin-container .search-create-container,

@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import "../css/Usercontent.css";
-import "../css/admin-size-change.css"; 
+import "../css/admin-size-change.css";
 import {
   collection,
   addDoc,
@@ -34,7 +34,6 @@ const GuidePageIcon = ({ name }) => {
     chart: "M4 19V5m0 14h17M8 15l4-4 3 2 5-6",
     logout: "M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7",
   };
-
 
   return (
     <svg
@@ -81,8 +80,20 @@ const categoryStyle = (category) => {
   };
 };
 
+// "Vegetables / Gulay" -> "vegetables-" safe folder name for Storage paths
+const toSafeCategory = (category) =>
+  (category || "")
+    .split("/")[0]
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-");
+
+// "Vegetables / Gulay" -> "vegetables" so small spelling differences still match
+const catKey = (s) => (s || "").split("/")[0].trim().toLowerCase();
 
 export default function UserContent() {
+  const [categories, setCategories] = useState([]);
+  const [cropNames, setCropNames] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("All");
   const [isCreating, setIsCreating] = useState(false);
@@ -116,64 +127,24 @@ export default function UserContent() {
     imgURL: "",
   });
 
-  const cropOptions = {
-    vegetables: [
-      "Garlic",
-      "Onion",
-      "Camote (Sweet Potato)",
-      "Upo (Bottle Gourd)",
-      "Peas",
-      "Mongo (Mung Bean)",
-      "String Beans",
-      "Lima Beans",
-      "Baguio Beans",
-      "Cassava",
-      "Corn",
-      "Peanut",
-      "Cowpea",
-      "Black Pepper",
-    ],
-    fruits: [
-      "Coconut",
-      "Jackfruit",
-      "Banana",
-      "Rambutan",
-      "Guavano (Guava)",
-      "Cacao",
-      "Coffee",
-      "Santol",
-      "Citrus",
-      "Chico (Sapodilla)",
-      "Pineapple",
-      "Mango",
-      "Papaya",
-      "Durian",
-      "Avocado",
-      "Lanzones",
-      "Dragon Fruit",
-      "Bamboo",
-    ],
-  };
-
   const storedInfo = getAdminInfo({
     name: "Sofia",
     lastName: "Paraan",
     image: userImg,
   });
 
-      const [adminInfo] = useState(storedInfo);
-  
+  const [adminInfo] = useState(storedInfo);
 
   const rowsPerPage = 10;
   const filtered = contents.filter((c) => {
-    const matchesSearch = 
-      c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.cropName.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesCategory = 
-      sortBy === "All" || 
+    const matchesSearch =
+      (c.title || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (c.cropName || "").toLowerCase().includes(searchQuery.toLowerCase());
+
+    const matchesCategory =
+      sortBy === "All" ||
       (c.category && c.category.toLowerCase() === sortBy.toLowerCase());
-    
+
     return matchesSearch && matchesCategory;
   });
   const currentRows = filtered.slice(
@@ -182,32 +153,83 @@ export default function UserContent() {
   );
   const totalPages = Math.ceil(filtered.length / rowsPerPage);
 
+  // Keep the page in range (e.g. after deleting the last item on the last page)
+  useEffect(() => {
+    if (currentPage > totalPages && totalPages > 0) setCurrentPage(totalPages);
+  }, [totalPages, currentPage]);
+
+  async function fetchLists() {
+    try {
+      const [typeSnap, nameSnap] = await Promise.all([
+        getDocs(collection(db, "crop_type_list")),
+        getDocs(collection(db, "crop_name")),
+      ]);
+      setCategories(
+        typeSnap.docs.map((d) => d.data().crop_type_name).filter(Boolean)
+      );
+      setCropNames(
+        nameSnap.docs
+          .map((d) => ({ name: d.data().crop_name, typeName: d.data().crop_type_name }))
+          .filter((c) => c.name)
+      );
+    } catch (err) {
+      console.error("Error loading crop lists:", err);
+    }
+  }
+
   async function fetchContents() {
     try {
       const snap = await getDocs(collection(db, "guide_data"));
-      const fetched = snap.docs.map((d) => {
+      const items = snap.docs.map((d) => {
         const data = d.data();
         return {
           id: d.id,
-          title: data.title,
+          title: data.title || "",
           category: data.category || "N/A",
-          cropName: data.crop_type,
-          description: data.description,
-          date: data.createdAt?.toDate().toLocaleDateString() || "",
-          pdfURL: data.pdfURL,
-          imgURL: data.imgURL,
+          cropName: data.crop_type || "",
+          description: data.description || "",
+          pdfURL: data.pdfURL || "",
+          imgURL: data.imgURL || "",
+          createdAt: data.createdAt?.toMillis?.() || 0,
+          date: data.createdAt?.toDate
+            ? data.createdAt.toDate().toLocaleDateString()
+            : "—",
         };
       });
-      setContents(fetched);
+      // newest first
+      items.sort((a, b) => b.createdAt - a.createdAt);
+      setContents(items);
     } catch (err) {
-      console.error("Error fetching contents:", err);
-      Swal.fire("Error", "Could not load existing guides.", "error");
+      console.error("Error loading guides:", err);
+      Swal.fire("Error", "Could not load guides.", "error");
     }
-  } 
+  }
 
   useEffect(() => {
+    fetchLists();
     fetchContents();
   }, []);
+
+  // every category: crop_type_list + any category already used by a guide
+  const categoryOptions = useMemo(() => {
+    const set = new Set(categories);
+    contents.forEach((c) => c.category && c.category !== "N/A" && set.add(c.category));
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [categories, contents]);
+
+  // crop types for a category (keeps the current value selectable)
+  const cropsForCategory = (category, current) => {
+    if (!category) return [];
+    const key = catKey(category);
+    const set = new Set();
+    cropNames.forEach((c) => catKey(c.typeName) === key && set.add(c.name));
+    contents.forEach((c) => catKey(c.category) === key && c.cropName && set.add(c.cropName));
+    if (current) set.add(current);
+    return [...set].sort((a, b) => a.localeCompare(b));
+  };
+
+  const withCurrent = (value) =>
+    value && !categoryOptions.includes(value) ? [value, ...categoryOptions] : categoryOptions;
 
   const handleLogoutClick = (e) => {
     e.preventDefault();
@@ -241,11 +263,9 @@ export default function UserContent() {
     }));
   };
 
-
-
   const handlePost = async () => {
     const { title, category, cropName, description, pdfFile, imageFile } = newContent;
-        if (!title || !category || !cropName || !description || !pdfFile || !imageFile) {
+    if (!title || !category || !cropName || !description || !pdfFile || !imageFile) {
       return Swal.fire(
         "Missing Fields",
         "Please fill out all fields including category.",
@@ -257,7 +277,7 @@ export default function UserContent() {
     setPosting(true);
 
     try {
-      const safeCategory = category.toLowerCase();
+      const safeCategory = toSafeCategory(category);
       const pdfRef = ref(
         storage,
         `guides/pdfs/${safeCategory}/${Date.now()}_${pdfFile.name}`
@@ -272,7 +292,6 @@ export default function UserContent() {
 
       const pdfURL = await getDownloadURL(pdfRef);
       const imgURL = await getDownloadURL(imageRef);
-
 
       const docRef = await addDoc(collection(db, "guide_data"), {
         title,
@@ -293,7 +312,7 @@ export default function UserContent() {
         pdfURL,
         imgURL,
       };
-      setContents((prev) => [...prev, newEntry]);
+      setContents((prev) => [newEntry, ...prev]);
 
       Swal.fire("Posted!", "Guide posted successfully.", "success");
 
@@ -341,7 +360,7 @@ export default function UserContent() {
     setEditingContent(content);
     setEditContent({
       title: content.title,
-      category: content.category,
+      category: content.category === "N/A" ? "" : content.category,
       cropName: content.cropName,
       description: content.description,
       pdfFile: null,
@@ -362,18 +381,27 @@ export default function UserContent() {
     let updatedImgURL = imgURL;
 
     try {
+      const safeCategory = toSafeCategory(category);
+
       // If new PDF uploaded, replace old
       if (pdfFile) {
         if (pdfURL) await deleteObject(ref(storage, pdfURL));
-        const pdfRef = ref(storage, `guides/pdfs/${pdfFile.name}`);
-await uploadBytes(pdfRef, pdfFile, { contentType: "application/pdf" });
+        const pdfRef = ref(
+          storage,
+          `guides/pdfs/${safeCategory}/${Date.now()}_${pdfFile.name}`
+        );
+        await uploadBytes(pdfRef, pdfFile, { contentType: "application/pdf" });
         updatedPdfURL = await getDownloadURL(pdfRef);
       }
       // If new image uploaded, replace old
       if (imageFile) {
         if (imgURL) await deleteObject(ref(storage, imgURL));
-        const imgRef = ref(storage, `guides/images/${imageFile.name}`);
-await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        updatedImgURL = await getDownloadURL(imgRef);
+        const imgRef = ref(
+          storage,
+          `guides/images/${safeCategory}/${Date.now()}_${imageFile.name}`
+        );
+        await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });
+        updatedImgURL = await getDownloadURL(imgRef);
       }
 
       await updateDoc(doc(db, "guide_data", editingContent.id), {
@@ -411,7 +439,7 @@ await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        up
   return (
     <div className="usercontent-admin-container">
       {/* Hamburger Menu Button */}
-      <button 
+      <button
         className={`usercontent-menu-toggle ${sidebarOpen ? "hidden" : ""}`}
         onClick={() => setSidebarOpen(!sidebarOpen)}
         aria-label="Toggle menu"
@@ -471,28 +499,28 @@ await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        up
           </Link>
         </nav>
         <div className="usercontent-admin-sidebar-footer">
-  <Link
-    className="usercontent-admin-profile"
-    to="/adminprofile"
-    onClick={() => setSidebarOpen(false)}
-  >
-    <img src={adminInfo.image || userImg} alt="" />
-    <span>
-      <strong>{`${adminInfo.name || ""} ${adminInfo.lastName || ""}`.trim() || "Admin"}</strong>
-      <small>Administrator</small>
-    </span>
-  </Link>
-  <button
-    type="button"
-    className="usercontent-admin-logout"
-    onClick={(event) => {
-      handleLogoutClick(event);
-      setSidebarOpen(false);
-    }}
-  >
-    <GuidePageIcon name="logout" /><span>Logout</span>
-  </button>
-</div>
+          <Link
+            className="usercontent-admin-profile"
+            to="/adminprofile"
+            onClick={() => setSidebarOpen(false)}
+          >
+            <img src={adminInfo.image || userImg} alt="" />
+            <span>
+              <strong>{`${adminInfo.name || ""} ${adminInfo.lastName || ""}`.trim() || "Admin"}</strong>
+              <small>Administrator</small>
+            </span>
+          </Link>
+          <button
+            type="button"
+            className="usercontent-admin-logout"
+            onClick={(event) => {
+              handleLogoutClick(event);
+              setSidebarOpen(false);
+            }}
+          >
+            <GuidePageIcon name="logout" /><span>Logout</span>
+          </button>
+        </div>
       </aside>
 
       <main className="usercontent-admin-main">
@@ -510,7 +538,10 @@ await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        up
                 type="text"
                 placeholder="Search for crop..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
                 aria-label="Search crop guides"
               />
               <select
@@ -522,8 +553,9 @@ await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        up
                 }}
               >
                 <option value="All">All Categories</option>
-                <option value="Vegetables">Vegetables</option>
-                <option value="Fruits">Fruits</option>
+                {categoryOptions.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
               </select>
             </div>
             <button
@@ -552,8 +584,8 @@ await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        up
                 <tr key={c.id}>
                   <td>{c.title}</td>
                   <td>
-                      <span className="category-badge" style={categoryStyle(c.category)}>                    
-                          {c.category || 'N/A'}
+                    <span className="category-badge" style={categoryStyle(c.category)}>
+                      {c.category || "N/A"}
                     </span>
                   </td>
                   <td>{c.cropName}</td>
@@ -587,19 +619,19 @@ await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        up
                 <div className="content-card-header">
                   <div className="content-info">
                     <h3 className="content-title-mobile">{c.title}</h3>
-                    <span className={`category-badge ${c.category?.toLowerCase() || 'unknown'}`}>
-                      {c.category || 'N/A'}
+                    <span className="category-badge" style={categoryStyle(c.category)}>
+                      {c.category || "N/A"}
                     </span>
                   </div>
                 </div>
 
                 <div className="content-card-body">
                   <div className="content-detail">
-                    <span className="detail-label" style={{fontWeight:'bolder'}}> Crop Type:</span>
+                    <span className="detail-label" style={{ fontWeight: "bolder" }}> Crop Type:</span>
                     <span className="detail-value">{c.cropName}</span>
                   </div>
                   <div className="content-detail">
-                    <span className="detail-label"style={{fontWeight:'bolder'}}> Date Created:</span>
+                    <span className="detail-label" style={{ fontWeight: "bolder" }}> Date Created:</span>
                     <span className="detail-value">{c.date}</span>
                   </div>
                 </div>
@@ -661,86 +693,86 @@ await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        up
       </main>
 
       {/* View Modal */}
-{viewingContent && (
-  <div className="modal-overlay" onClick={() => setViewingContent(null)}>
-    <div
-      className="modal-box view-content view-modal"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <div className="view-header">
-        <div className="view-title">
-          <h2>{viewingContent.title}</h2>
-          <span className="category-badge" style={categoryStyle(viewingContent.category)}>
-            {viewingContent.category || "N/A"}
-          </span>
-        </div>
-        <div className="view-header-actions">
-          <button
-            className="btn edit"
-            onClick={() => {
-              openEditModal(viewingContent);
-              setViewingContent(null);
-            }}
+      {viewingContent && (
+        <div className="modal-overlay" onClick={() => setViewingContent(null)}>
+          <div
+            className="modal-box view-content view-modal"
+            onClick={(e) => e.stopPropagation()}
           >
-            Edit
-          </button>
-          <button
-            className="close-btn"
-            onClick={() => setViewingContent(null)}
-            aria-label="Close"
-          >
-            ×
-          </button>
-        </div>
-      </div>
-
-      <div className="view-body">
-        <div className="view-details">
-          {viewingContent.imgURL && (
-            <img
-              className="view-thumb"
-              src={viewingContent.imgURL}
-              alt={viewingContent.title}
-            />
-          )}
-          <div className="view-info">
-            <div className="view-meta">
-              <div>
-                <span className="view-label">Crop Type</span>
-                <span>{viewingContent.cropName || "—"}</span>
+            <div className="view-header">
+              <div className="view-title">
+                <h2>{viewingContent.title}</h2>
+                <span className="category-badge" style={categoryStyle(viewingContent.category)}>
+                  {viewingContent.category || "N/A"}
+                </span>
               </div>
-              <div>
-                <span className="view-label">Created</span>
-                <span>{viewingContent.date || "—"}</span>
+              <div className="view-header-actions">
+                <button
+                  className="btn edit"
+                  onClick={() => {
+                    openEditModal(viewingContent);
+                    setViewingContent(null);
+                  }}
+                >
+                  Edit
+                </button>
+                <button
+                  className="close-btn"
+                  onClick={() => setViewingContent(null)}
+                  aria-label="Close"
+                >
+                  ×
+                </button>
               </div>
             </div>
-            <span className="view-label">Description</span>
-            <p className="view-description">{viewingContent.description || "—"}</p>
-          </div>
-        </div>
 
-        <div className="pdf-display">
-          <div className="pdf-display-header">
-            <strong>PDF Guide</strong>
-            {viewingContent.pdfURL && (
-              <a href={viewingContent.pdfURL} target="_blank" rel="noopener noreferrer">
-                Open in new tab ↗
-              </a>
-            )}
+            <div className="view-body">
+              <div className="view-details">
+                {viewingContent.imgURL && (
+                  <img
+                    className="view-thumb"
+                    src={viewingContent.imgURL}
+                    alt={viewingContent.title}
+                  />
+                )}
+                <div className="view-info">
+                  <div className="view-meta">
+                    <div>
+                      <span className="view-label">Crop Type</span>
+                      <span>{viewingContent.cropName || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="view-label">Created</span>
+                      <span>{viewingContent.date || "—"}</span>
+                    </div>
+                  </div>
+                  <span className="view-label">Description</span>
+                  <p className="view-description">{viewingContent.description || "—"}</p>
+                </div>
+              </div>
+
+              <div className="pdf-display">
+                <div className="pdf-display-header">
+                  <strong>PDF Guide</strong>
+                  {viewingContent.pdfURL && (
+                    <a href={viewingContent.pdfURL} target="_blank" rel="noopener noreferrer">
+                      Open in new tab ↗
+                    </a>
+                  )}
+                </div>
+                {viewingContent.pdfURL ? (
+                  <iframe
+                    src={`${viewingContent.pdfURL}#view=FitH`}
+                    title="PDF Preview"
+                  />
+                ) : (
+                  <p className="pdf-empty">No PDF uploaded for this guide.</p>
+                )}
+              </div>
+            </div>
           </div>
-          {viewingContent.pdfURL ? (
-            <iframe
-              src={`${viewingContent.pdfURL}#view=FitH`}
-              title="PDF Preview"
-            />
-          ) : (
-            <p className="pdf-empty">No PDF uploaded for this guide.</p>
-          )}
         </div>
-      </div>
-    </div>
-  </div>
-)}
+      )}
 
       {/* Edit Modal */}
       {editingContent && (
@@ -778,11 +810,12 @@ await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        up
                 id="edit-category"
                 value={editContent.category}
                 onChange={handleEditCategoryChange}
-                style={{ marginBottom: '15px' }}
+                style={{ marginBottom: "15px" }}
               >
                 <option value="">Select category</option>
-                <option value="Vegetables">Vegetables</option>
-                <option value="Fruits">Fruits</option>
+                {withCurrent(editContent.category).map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
               </select>
 
               <label htmlFor="edit-crop">Crop Type</label>
@@ -795,12 +828,10 @@ await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        up
                 disabled={!editContent.category}
               >
                 <option value="">
-                  {editContent.category ? `Select ${editContent.category.toLowerCase()}` : "Select category first"}
+                  {editContent.category ? "Select crop type" : "Select category first"}
                 </option>
-                {editContent.category && cropOptions[editContent.category.toLowerCase()]?.map((crop) => (
-                  <option key={crop} value={crop}>
-                    {crop}
-                  </option>
+                {cropsForCategory(editContent.category, editContent.cropName).map((crop) => (
+                  <option key={crop} value={crop}>{crop}</option>
                 ))}
               </select>
 
@@ -904,11 +935,12 @@ await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        up
                 id="guide-category"
                 value={newContent.category}
                 onChange={handleCategoryChange}
-                style={{ marginBottom: '15px' }}
+                style={{ marginBottom: "15px" }}
               >
                 <option value="">Select category</option>
-                <option value="Vegetables">Vegetables</option>
-                <option value="Fruits">Fruits</option>
+                {categoryOptions.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
               </select>
 
               <label htmlFor="guide-crop">Crop Type</label>
@@ -921,12 +953,10 @@ await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        up
                 disabled={!newContent.category}
               >
                 <option value="">
-                  {newContent.category ? `Select ${newContent.category.toLowerCase()}` : "Select category first"}
+                  {newContent.category ? "Select crop type" : "Select category first"}
                 </option>
-                {newContent.category && cropOptions[newContent.category.toLowerCase()]?.map((crop) => (
-                  <option key={crop} value={crop}>
-                    {crop}
-                  </option>
+                {cropsForCategory(newContent.category, newContent.cropName).map((crop) => (
+                  <option key={crop} value={crop}>{crop}</option>
                 ))}
               </select>
 
@@ -970,9 +1000,8 @@ await uploadBytes(imgRef, imageFile, { contentType: imageFile.type });        up
                   Cancel
                 </button>
                 <button
-                  type="button"
+                  type="submit"
                   className="btn primary"
-                  onClick={handlePost}
                   disabled={posting}
                 >
                   {posting ? "Posting…" : "Post"}
