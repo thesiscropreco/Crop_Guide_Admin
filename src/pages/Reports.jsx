@@ -1,6 +1,8 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useCallback, useEffect, useState, useRef } from "react";
+import "../css/Dashboard.css";
 import "../css/Reports.css";
 import { Link } from "react-router-dom";
+import { signOut } from "firebase/auth";
 import { Bar, Line, Pie } from "react-chartjs-2";
 import {
   Chart as ChartJS,
@@ -15,10 +17,81 @@ import {
   Legend,
 } from "chart.js";
 import { collection, getDocs } from "firebase/firestore";
-import { db } from "../config/firebase-config";
-import userImg from "../images/5.jpg";
-import DashboardAnalytics from "../components/DashboardAnalytics";
+import { auth_admin, db } from "../config/firebase-config";
+import defaultImg from "../images/gr.png";
 import { getAdminInfo } from "../utils/adminInfo";
+
+const ReportsIcon = ({ name }) => {
+  const paths = {
+    home: "M3 10.8 12 3l9 7.8V21h-6v-6H9v6H3z",
+    users: "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm6-7.5a4 4 0 0 1 0 7.8m2 3.2a4 4 0 0 1 3 3.9V21",
+    leaf: "M20.8 3.2C11.3 3.4 5 5.2 3.1 11.1c-1.2 3.8 1.5 6.7 5 6.1 5.8-1 9.9-7.9 12.7-14ZM3 21c3.5-5.8 7.7-9.4 13-12",
+    crop: "M12 3v18m-8-8h16M5 5l14 14m0-14L5 19",
+    activity: "M8 4h8m-7 0V2h6v2m-9 4h10M6 4H4v18h16V4h-2m-8 8h6m-6 4h6",
+    chart: "M4 19V5m0 14h17M8 15l4-4 3 2 5-6",
+    logout: "M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7",
+  };
+
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill={name === "home" ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+};
+
+const parseReportDate = (value) => {
+  if (!value) return null;
+  const date = typeof value?.toDate === "function" ? value.toDate() : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const formatDateKey = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const getReportDateRange = (period, startDate, endDate) => {
+  if (startDate || endDate) {
+    return {
+      start: startDate ? new Date(`${startDate}T00:00:00`) : null,
+      end: endDate ? new Date(`${endDate}T23:59:59.999`) : null,
+    };
+  }
+
+  const now = new Date();
+  if (period === "monthly") {
+    return {
+      start: new Date(now.getFullYear(), now.getMonth(), 1),
+      end: now,
+    };
+  }
+  if (period === "yearly") {
+    return {
+      start: new Date(now.getFullYear(), 0, 1),
+      end: now,
+    };
+  }
+  return { start: null, end: null };
+};
+
+const escapeHtml = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
 
 ChartJS.register(
   CategoryScale,
@@ -38,6 +111,9 @@ export default function Reports() {
   const [viewingUser, setViewingUser] = useState(null);
   const [analyticsData, setAnalyticsData] = useState(null);
   const [filteredAccounts, setFilteredAccounts] = useState([]);
+  const [reportLoading, setReportLoading] = useState(true);
+  const [userReportLoading, setUserReportLoading] = useState(false);
+  const [reportError, setReportError] = useState("");
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -45,6 +121,7 @@ export default function Reports() {
   const [selectedUser, setSelectedUser] = useState("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [selectedPeriod, setSelectedPeriod] = useState("monthly");
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -53,7 +130,7 @@ export default function Reports() {
   const storedInfo = getAdminInfo({
     name: "Sofia",
     lastName: "Paraan",
-    image: userImg,
+    image: defaultImg,
   });
 
       const [adminInfo] = useState(storedInfo);
@@ -64,63 +141,59 @@ export default function Reports() {
   const pieChartRef = useRef(null);
   const yearlyChartRef = useRef(null);
 
-  useEffect(() => {
-    fetchReports();
-  }, [selectedUser, startDate, endDate]);
+  const fetchReports = useCallback(async () => {
+    if (startDate && endDate && startDate > endDate) {
+      setReportError("The start date must be on or before the end date.");
+      return;
+    }
 
-  const fetchReports = async () => {
+    setReportLoading(true);
+    setReportError("");
     try {
-      const userSnap = await getDocs(collection(db, "users"));
-      const cropSnap = await getDocs(collection(db, "harvested_crops"));
+      const [userSnap, cropSnap] = await Promise.all([
+        getDocs(collection(db, "users")),
+        getDocs(collection(db, "harvested_crops")),
+      ]);
 
       const usersMap = {};
       userSnap.forEach((doc) => {
         const user = doc.data();
+        const createdAt = parseReportDate(user.createdAt);
         usersMap[doc.id] = {
           uid: doc.id,
           name: `${user.firstName || ""} ${user.lastName || ""}`.trim() || "Unknown",
           email: user.email || "-",
-          createdAt: user.createdAt?.toDate().toLocaleDateString() || "-",
+          createdAt: createdAt?.toLocaleDateString() || "-",
           harvested: 0,
         };
       });
 
       const harvestsPerYear = {};
       const cropMap = {};
-      const harvestsByDate = {}; 
+      const harvestsByDate = {};
       const harvestsByMonth = {};
+      const { start: rangeStart, end: rangeEnd } = getReportDateRange(
+        selectedPeriod,
+        startDate,
+        endDate
+      );
 
       cropSnap.forEach((doc) => {
         const data = doc.data();
         const userId = data.userId;
         const cropType = data.cropType || "Unknown";
-        const kilos = data.harvestedKilos || 0;
-        
-        let date;
-        if (data.harvestedDate) {
-          date = new Date(data.harvestedDate);
-        } else if (data.date?.toDate) {
-          date = data.date.toDate();
-        } else if (data.date) {
-          date = new Date(data.date);
-        } else {
-          date = new Date();
-        }
+        const kilos = Number(data.harvestedKilos);
+        const date = parseReportDate(data.harvestedDate) || parseReportDate(data.date);
 
-        if (isNaN(date.getTime())) {
-          console.warn('Invalid date found in harvest data:', data);
-          return;
-        }
+        if (!date || !Number.isFinite(kilos)) return;
 
         if (selectedUser !== "all" && userId !== selectedUser) return;
-        if (startDate && date < new Date(`${startDate}T00:00:00`)) return;
-        if (endDate && date > new Date(`${endDate}T23:59:59.999`)) return;
+        if (rangeStart && date < rangeStart) return;
+        if (rangeEnd && date > rangeEnd) return;
 
-        const dateKey = date.toISOString().split('T')[0]; // YYYY-MM-DD
-        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`; // YYYY-MM
+        const dateKey = formatDateKey(date);
+        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
         const year = date.getFullYear();
-
-        console.log(`Processing harvest: Date=${dateKey}, Kilos=${kilos}, User=${userId}`);
 
         if (!harvestsByDate[dateKey]) harvestsByDate[dateKey] = 0;
         harvestsByDate[dateKey] += kilos;
@@ -137,39 +210,32 @@ export default function Reports() {
         if (usersMap[userId]) usersMap[userId].harvested += kilos;
       });
 
-      console.log('All harvests by date:', harvestsByDate);
-      console.log('All harvests by month:', harvestsByMonth);
-
       const harvestsPerDay = [];
       const dayLabels = [];
       const today = new Date();
-      
+
       for (let i = 6; i >= 0; i--) {
         const date = new Date(today);
         date.setDate(today.getDate() - i);
-        const dateKey = date.toISOString().split('T')[0];
-        const monthDay = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        
+        const dateKey = formatDateKey(date);
+        const monthDay = date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
         const dayHarvest = harvestsByDate[dateKey] || 0;
         harvestsPerDay.push(dayHarvest);
         dayLabels.push(monthDay);
-        
-        console.log(`Day ${monthDay} (${dateKey}): ${dayHarvest} kg`);
       }
 
       const harvestsPerMonth = [];
       const monthLabels = [];
-      
+
       for (let i = 11; i >= 0; i--) {
-        const date = new Date(today.getFullYear(), today.getMonth() - i, 1); // Set to 1st day of month
-        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-        const monthName = date.toLocaleDateString('en-US', { month: 'short' }); // Remove year
-        
+        const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
+        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+        const monthName = date.toLocaleDateString("en-US", { month: "short" });
+
         const monthHarvest = harvestsByMonth[monthKey] || 0;
         harvestsPerMonth.push(monthHarvest);
         monthLabels.push(monthName);
-        
-        console.log(`Month ${monthName} (${monthKey}): ${monthHarvest} kg`);
       }
 
       const allAccounts = Object.values(usersMap);
@@ -203,8 +269,19 @@ export default function Reports() {
       });
     } catch (err) {
       console.error("Error fetching reports:", err);
+      setReportError(
+        err?.code === "permission-denied"
+          ? "Firebase denied access to report data. Update Firestore rules to allow authorized administrators to read users and harvested_crops."
+          : "Unable to load report data. Check your connection and try again."
+      );
+    } finally {
+      setReportLoading(false);
     }
-  };
+  }, [selectedUser, startDate, endDate, selectedPeriod]);
+
+  useEffect(() => {
+    fetchReports();
+  }, [fetchReports]);
 
   const filteredAndSearchedAccounts = filteredAccounts.filter(
     (u) =>
@@ -216,10 +293,22 @@ export default function Reports() {
     (currentPage - 1) * rowsPerPage,
     currentPage * rowsPerPage
   );
+  const firstVisibleRow = filteredAndSearchedAccounts.length
+    ? (currentPage - 1) * rowsPerPage + 1
+    : 0;
+  const lastVisibleRow = Math.min(
+    currentPage * rowsPerPage,
+    filteredAndSearchedAccounts.length
+  );
+  const firstVisiblePage = Math.max(1, Math.min(currentPage - 1, totalPages - 3));
+  const visiblePages = Array.from(
+    { length: Math.min(totalPages, 4) },
+    (_, index) => firstVisiblePage + index
+  );
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, selectedUser, startDate, endDate]);
+  }, [searchTerm, selectedUser, startDate, endDate, selectedPeriod]);
 
   const generateChartTableHtml = (labels, data) => {
     let tableHtml = `
@@ -235,7 +324,7 @@ export default function Reports() {
     labels.forEach((label, index) => {
       tableHtml += `
         <tr>
-          <td>${label}</td>
+          <td>${escapeHtml(label)}</td>
           <td>${data[index]}</td>
         </tr>
       `;
@@ -259,7 +348,7 @@ export default function Reports() {
     data.forEach((item) => {
       tableHtml += `
         <tr>
-          <td>${item.name}</td>
+          <td>${escapeHtml(item.name)}</td>
           <td>${item.total}</td>
           <td>${item.percent}</td>
         </tr>
@@ -270,190 +359,87 @@ export default function Reports() {
   };
 
   const generateUserSpecificAnalytics = async (userId) => {
-    try {
-      const cropSnap = await getDocs(collection(db, "harvested_crops"));
-      
-      const harvestsByDate = {};
-      const harvestsByMonth = {};
-      const harvestsPerYear = {};
-      const cropMap = {};
+    const cropSnap = await getDocs(collection(db, "harvested_crops"));
+    const harvestsByDate = {};
+    const harvestsByMonth = {};
+    const harvestsPerYear = {};
+    const cropMap = {};
+    const { start: rangeStart, end: rangeEnd } = getReportDateRange(
+      selectedPeriod,
+      startDate,
+      endDate
+    );
 
-      // Process harvest data for specific user only
-      cropSnap.forEach((doc) => {
-        const data = doc.data();
-        if (data.userId !== userId) return; // Filter for specific user only
-        
-        const kilos = data.harvestedKilos || 0;
-        const cropType = data.cropType || "Unknown";
-        
-        // Handle different date formats
-        let date;
-        if (data.harvestedDate) {
-          date = new Date(data.harvestedDate);
-        } else if (data.date?.toDate) {
-          date = data.date.toDate();
-        } else if (data.date) {
-          date = new Date(data.date);
-        } else {
-          date = new Date();
-        }
+    cropSnap.forEach((doc) => {
+      const data = doc.data();
+      if (data.userId !== userId) return;
 
-        if (isNaN(date.getTime())) return;
+      const kilos = Number(data.harvestedKilos);
+      const cropType = data.cropType || "Unknown";
+      const date = parseReportDate(data.harvestedDate) || parseReportDate(data.date);
 
-        // Apply date filters if they exist
-        if (startDate && date < new Date(`${startDate}T00:00:00`)) return;
-        if (endDate && date > new Date(`${endDate}T23:59:59.999`)) return;
+      if (!date || !Number.isFinite(kilos)) return;
+      if (rangeStart && date < rangeStart) return;
+      if (rangeEnd && date > rangeEnd) return;
 
-        const dateKey = date.toISOString().split('T')[0];
-        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-        const year = date.getFullYear();
+      const dateKey = formatDateKey(date);
+      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+      const year = date.getFullYear();
 
-        // Aggregate data
-        if (!harvestsByDate[dateKey]) harvestsByDate[dateKey] = 0;
-        harvestsByDate[dateKey] += kilos;
+      harvestsByDate[dateKey] = (harvestsByDate[dateKey] || 0) + kilos;
+      harvestsByMonth[monthKey] = (harvestsByMonth[monthKey] || 0) + kilos;
+      harvestsPerYear[year] = (harvestsPerYear[year] || 0) + kilos;
+      cropMap[cropType] = (cropMap[cropType] || 0) + kilos;
+    });
 
-        if (!harvestsByMonth[monthKey]) harvestsByMonth[monthKey] = 0;
-        harvestsByMonth[monthKey] += kilos;
-        
-        if (!harvestsPerYear[year]) harvestsPerYear[year] = 0;
-        harvestsPerYear[year] += kilos;
-        
-        if (!cropMap[cropType]) cropMap[cropType] = 0;
-        cropMap[cropType] += kilos;
-      });
+    const today = new Date();
+    const userHarvestsPerDay = [];
+    const userDayLabels = [];
 
-      // Generate time series data
-      const today = new Date();
-      const userHarvestsPerDay = [];
-      const userDayLabels = [];
-      
-      for (let i = 6; i >= 0; i--) {
-        const date = new Date(today);
-        date.setDate(today.getDate() - i);
-        const dateKey = date.toISOString().split('T')[0];
-        const monthDay = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        
-        userHarvestsPerDay.push(harvestsByDate[dateKey] || 0);
-        userDayLabels.push(monthDay);
-      }
-
-      const userHarvestsPerMonth = [];
-      const userMonthLabels = [];
-      
-      for (let i = 11; i >= 0; i--) {
-        const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
-        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-        const monthName = date.toLocaleDateString('en-US', { month: 'short' }); // Remove year
-        
-        userHarvestsPerMonth.push(harvestsByMonth[monthKey] || 0);
-        userMonthLabels.push(monthName);
-      }
-
-      // Generate crop distribution
-      const cropsArr = Object.entries(cropMap).map(([name, total]) => ({ name, total }));
-      const totalAll = cropsArr.reduce((sum, c) => sum + c.total, 0);
-      const userCropDistribution = cropsArr.map((c) => ({
-        name: c.name,
-        total: c.total,
-        percent: totalAll > 0 ? ((c.total / totalAll) * 100).toFixed(1) : 0,
-      }));
-
-      return {
-        harvestsPerDay: userHarvestsPerDay,
-        harvestsPerMonth: userHarvestsPerMonth,
-        harvestsPerYear,
-        dayLabels: userDayLabels,
-        monthLabels: userMonthLabels,
-        cropDistribution: userCropDistribution
-      };
-    } catch (err) {
-      console.error("Error generating user-specific analytics:", err);
-      return null;
+    for (let i = 6; i >= 0; i--) {
+      const date = new Date(today);
+      date.setDate(today.getDate() - i);
+      userHarvestsPerDay.push(harvestsByDate[formatDateKey(date)] || 0);
+      userDayLabels.push(date.toLocaleDateString("en-US", { month: "short", day: "numeric" }));
     }
+
+    const userHarvestsPerMonth = [];
+    const userMonthLabels = [];
+
+    for (let i = 11; i >= 0; i--) {
+      const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+      userHarvestsPerMonth.push(harvestsByMonth[monthKey] || 0);
+      userMonthLabels.push(date.toLocaleDateString("en-US", { month: "short" }));
+    }
+
+    const cropsArr = Object.entries(cropMap).map(([name, total]) => ({ name, total }));
+    const totalAll = cropsArr.reduce((sum, crop) => sum + crop.total, 0);
+    const userCropDistribution = cropsArr.map((crop) => ({
+      name: crop.name,
+      total: crop.total,
+      percent: totalAll > 0 ? ((crop.total / totalAll) * 100).toFixed(1) : 0,
+    }));
+
+    return {
+      harvestsPerDay: userHarvestsPerDay,
+      harvestsPerMonth: userHarvestsPerMonth,
+      harvestsPerYear,
+      dayLabels: userDayLabels,
+      monthLabels: userMonthLabels,
+      cropDistribution: userCropDistribution,
+    };
   };
 
   const generateReportHtml = (userToPrint) => {
-    let title = userToPrint ? `${userToPrint.name}'s Report` : `Overall Analytics Report`;
+    const title = userToPrint ? `${userToPrint.name}'s Report` : "Overall Analytics Report";
     let tableHtml = "";
     let chartsHtml = "";
-    
-    const accountsToDisplay = userToPrint ? [userToPrint] : filteredAccounts;
+
+    const accountsToDisplay = userToPrint ? [userToPrint] : filteredAndSearchedAccounts;
 
     tableHtml = `
-      <style>
-        body {
-            font-family: Arial, sans-serif;
-            font-size: 12pt;
-            padding: 0;
-            margin: 0;
-        }
-
-        .reports-container,
-        .report-main {
-            display: block !important;
-            width: 100% !important;
-            padding: 20px !important;
-            margin: 0 !important;
-        }
-
-        h2, h3, h4 {
-            color: #316109;
-            margin-top: 20px;
-        }
-        h2 { font-size: 24pt; }
-        h3 { font-size: 18pt; }
-        h4 { font-size: 14pt; }
-        p { margin: 5px 0; }
-
-        .report-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 15px;
-            margin-bottom: 25px;
-            font-size: 12pt;
-            page-break-inside: auto;
-        }
-        .report-table th, .report-table td {
-            border: 1px solid #ddd;
-            padding: 10px;
-            text-align: left;
-        }
-        .report-table th {
-            background-color: #f2f2f2;
-        }
-        .report-table tbody tr {
-            page-break-inside: avoid;
-            page-break-after: auto;
-        }
-        .chart-data-table {
-            margin-top: 10px;
-            width: 60% !important;
-        }
-
-        .analytics-grid {
-            display: block !important;
-            margin-top: 20px;
-        }
-        .analytics-card {
-            background: none;
-            box-shadow: none;
-            border: none;
-            padding: 0;
-            height: auto !important;
-            margin-bottom: 30px;
-            page-break-inside: avoid;
-        }
-    .analytics-card img {
-      display: block;
-      max-width: 100%;
-      height: auto;
-      margin: 0 auto;
-      background: #eaf6e7; /* light green background for transparent areas */
-      border-radius: 8px;
-    }
-      </style>
-      
-      <h2>${title}</h2>
+      <h2>${escapeHtml(title)}</h2>
       <p>Report generated on: ${new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</p>
       
       <h3>Account Summary</h3>
@@ -469,10 +455,10 @@ export default function Reports() {
         <tbody>
           ${accountsToDisplay.map(entry => `
             <tr>
-              <td>${entry.name}</td>
-              <td>${entry.email}</td>
-              <td>${entry.createdAt}</td>
-              <td>${entry.harvested}</td>
+              <td>${escapeHtml(entry.name)}</td>
+              <td>${escapeHtml(entry.email)}</td>
+              <td>${escapeHtml(entry.createdAt)}</td>
+              <td>${escapeHtml(entry.harvested)}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -487,27 +473,28 @@ export default function Reports() {
       const barChartImage = barChartRef.current?.toBase64Image("image/png");
       const pieChartImage = pieChartRef.current?.toBase64Image("image/png");
       const yearlyChartImage = yearlyChartRef.current?.toBase64Image("image/png");
+      const yearLabels = Object.keys(dataToUse.harvestsPerYear).sort();
       
       chartsHtml = `
-        <h3>Analytics Charts${userToPrint ? ` - ${userToPrint.name}` : ''}</h3>
+        <h3>Analytics Charts${userToPrint ? ` - ${escapeHtml(userToPrint.name)}` : ''}</h3>
         <div class="chart-container">
-          <h4>Harvests Per Day (Last 7 Days)${userToPrint ? ` - ${userToPrint.name}` : ''}</h4>
-          <img src="${lineChartImage}" alt="Harvests Per Day Chart" />
+          <h4>Harvests Per Day (Last 7 Days)${userToPrint ? ` - ${escapeHtml(userToPrint.name)}` : ''}</h4>
+          ${lineChartImage ? `<img src="${lineChartImage}" alt="Harvests Per Day Chart" />` : ""}
           ${generateChartTableHtml(dataToUse.dayLabels || ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], dataToUse.harvestsPerDay)}
         </div>
         <div class="chart-container">
-          <h4>Harvests Per Month (Last 12 Months)${userToPrint ? ` - ${userToPrint.name}` : ''}</h4>
-          <img src="${barChartImage}" alt="Harvests Per Month Chart" />
+          <h4>Harvests Per Month (Last 12 Months)${userToPrint ? ` - ${escapeHtml(userToPrint.name)}` : ''}</h4>
+          ${barChartImage ? `<img src="${barChartImage}" alt="Harvests Per Month Chart" />` : ""}
           ${generateChartTableHtml(dataToUse.monthLabels || ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], dataToUse.harvestsPerMonth)}
         </div>
         <div class="chart-container">
-            <h4>Harvests Per Year${userToPrint ? ` - ${userToPrint.name}` : ''}</h4>
-            <img src="${yearlyChartImage}" alt="Harvests Per Year Chart" />
-            ${generateChartTableHtml(Object.keys(dataToUse.harvestsPerYear).sort(), Object.values(dataToUse.harvestsPerYear))}
+            <h4>Harvests Per Year${userToPrint ? ` - ${escapeHtml(userToPrint.name)}` : ''}</h4>
+            ${yearlyChartImage ? `<img src="${yearlyChartImage}" alt="Harvests Per Year Chart" />` : ""}
+            ${generateChartTableHtml(yearLabels, yearLabels.map((year) => dataToUse.harvestsPerYear[year]))}
         </div>
         <div class="chart-container">
-          <h4>Crop Distribution${userToPrint ? ` - ${userToPrint.name}` : ''}</h4>
-          <img src="${pieChartImage}" alt="Crop Distribution Chart" />
+          <h4>Crop Distribution${userToPrint ? ` - ${escapeHtml(userToPrint.name)}` : ''}</h4>
+          ${pieChartImage ? `<img src="${pieChartImage}" alt="Crop Distribution Chart" />` : ""}
           ${generatePieChartTableHtml(dataToUse.cropDistribution)}
         </div>
       `;
@@ -516,7 +503,24 @@ export default function Reports() {
     return `
       <html>
         <head>
-          <title>${title}</title>
+          <title>${escapeHtml(title)}</title>
+          <style>
+            @page { margin: 16mm; }
+            body { margin: 0; font: 12pt Arial, sans-serif; color: #222; }
+            h2, h3, h4 { color: #316109; margin: 20px 0 10px; }
+            h2 { font-size: 24pt; }
+            h3 { font-size: 18pt; }
+            h4 { font-size: 14pt; }
+            p { margin: 5px 0; }
+            .report-table { width: 100%; border-collapse: collapse; margin: 15px 0 25px; page-break-inside: auto; }
+            .report-table th, .report-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+            .report-table th { background: #f2f2f2; }
+            .report-table tbody tr { page-break-inside: avoid; }
+            .chart-data-table { width: 60%; margin-top: 10px; }
+            .chart-container { margin-bottom: 24px; page-break-inside: avoid; }
+            .chart-container img { display: block; width: min(100%, 700px); max-height: 360px; object-fit: contain; margin: 0 auto; }
+            @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+          </style>
         </head>
         <body>
           ${tableHtml}
@@ -526,28 +530,66 @@ export default function Reports() {
     `;
   };
 
-  const handlePrint = () => {
+  const openPrintWindow = (html) => {
     const printWindow = window.open("", "_blank");
-    printWindow.document.write(generateReportHtml(null));
+    if (!printWindow) {
+      setReportError("Allow pop-ups in your browser to print reports.");
+      return false;
+    }
+
+    printWindow.document.open();
+    printWindow.document.write(html);
     printWindow.document.close();
-    printWindow.print();
+
+    const waitForImages = Promise.all(
+      Array.from(printWindow.document.images, (image) =>
+        image.complete
+          ? Promise.resolve()
+          : new Promise((resolve) => {
+              image.addEventListener("load", resolve, { once: true });
+              image.addEventListener("error", resolve, { once: true });
+            })
+      )
+    );
+
+    void Promise.all([waitForImages, printWindow.document.fonts?.ready]).then(() => {
+      printWindow.requestAnimationFrame(() => {
+        printWindow.focus();
+        printWindow.print();
+      });
+    }).catch((error) => {
+      console.error("Error preparing report for printing:", error);
+      setReportError("Unable to prepare the report for printing. Please try again.");
+      printWindow.close();
+    });
+    return true;
+  };
+
+  const handlePrint = () => {
+    setReportError("");
+    if (!analyticsData) {
+      setReportError("Report data is not available yet. Load the reports before printing.");
+      return;
+    }
+
+    try {
+      openPrintWindow(generateReportHtml(null));
+    } catch (error) {
+      console.error("Error generating overall report:", error);
+      setReportError("Unable to generate the overall report. Please try again.");
+    }
   };
 
   const handlePrintUser = async (user) => {
+    setReportError("");
+    setUserReportLoading(true);
     try {
-      // Generate user-specific analytics data
       const userAnalytics = await generateUserSpecificAnalytics(user.uid);
-      
-      if (userAnalytics) {
-        // Create temporary charts with user-specific data and capture images
-        // We'll use the current chart images but with user-specific data tables
-        const printWindow = window.open("", "_blank");
-        
-        // Generate HTML with user-specific data in tables
-        const userReportHtml = `
+
+      const userReportHtml = `
           <html>
             <head>
-              <title>${user.name}'s Report</title>
+              <title>${escapeHtml(user.name)}'s Report</title>
               <style>
                 body {
                     font-family: Arial, sans-serif;
@@ -585,7 +627,7 @@ export default function Reports() {
               </style>
             </head>
             <body>
-              <h2>${user.name}'s Report</h2>
+              <h2>${escapeHtml(user.name)}'s Report</h2>
               <p>Report generated on: ${new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</p>
               
               <h3>Account Summary</h3>
@@ -600,48 +642,37 @@ export default function Reports() {
                 </thead>
                 <tbody>
                   <tr>
-                    <td>${user.name}</td>
-                    <td>${user.email}</td>
-                    <td>${user.createdAt}</td>
-                    <td>${user.harvested}</td>
+                    <td>${escapeHtml(user.name)}</td>
+                    <td>${escapeHtml(user.email)}</td>
+                    <td>${escapeHtml(user.createdAt)}</td>
+                    <td>${escapeHtml(user.harvested)}</td>
                   </tr>
                 </tbody>
               </table>
               
-              <h3>Analytics Data - ${user.name}</h3>
+              <h3>Analytics Data - ${escapeHtml(user.name)}</h3>
               
-              <h4>Harvests Per Day (Last 7 Days) - ${user.name}</h4>
+              <h4>Harvests Per Day (Last 7 Days) - ${escapeHtml(user.name)}</h4>
               ${generateChartTableHtml(userAnalytics.dayLabels, userAnalytics.harvestsPerDay)}
               
-              <h4>Harvests Per Month (Last 12 Months) - ${user.name}</h4>
+              <h4>Harvests Per Month (Last 12 Months) - ${escapeHtml(user.name)}</h4>
               ${generateChartTableHtml(userAnalytics.monthLabels, userAnalytics.harvestsPerMonth)}
               
-              <h4>Harvests Per Year - ${user.name}</h4>
+              <h4>Harvests Per Year - ${escapeHtml(user.name)}</h4>
               ${generateChartTableHtml(Object.keys(userAnalytics.harvestsPerYear).sort(), Object.values(userAnalytics.harvestsPerYear))}
               
-              <h4>Crop Distribution - ${user.name}</h4>
+              <h4>Crop Distribution - ${escapeHtml(user.name)}</h4>
               ${generatePieChartTableHtml(userAnalytics.cropDistribution)}
             </body>
           </html>
         `;
         
-        printWindow.document.write(userReportHtml);
-        printWindow.document.close();
-        printWindow.print();
-      } else {
-        // Fallback to regular report if user analytics fails
-        const printWindow = window.open("", "_blank");
-        printWindow.document.write(generateReportHtml(user));
-        printWindow.document.close();
-        printWindow.print();
-      }
+      openPrintWindow(userReportHtml);
     } catch (error) {
       console.error("Error generating user report:", error);
-      // Fallback to regular report
-      const printWindow = window.open("", "_blank");
-      printWindow.document.write(generateReportHtml(user));
-      printWindow.document.close();
-      printWindow.print();
+      setReportError("Unable to generate this user's report. Check Firestore access and try again.");
+    } finally {
+      setUserReportLoading(false);
     }
   };
 
@@ -650,9 +681,16 @@ export default function Reports() {
     setShowLogoutModal(true);
   };
 
-  const confirmLogout = () => {
-    localStorage.removeItem("adminInfo");
-    window.location.href = "/";
+  const confirmLogout = async () => {
+    try {
+      await signOut(auth_admin);
+      localStorage.removeItem("adminInfo");
+      window.location.href = "/";
+    } catch (error) {
+      console.error("Error signing out:", error);
+      setReportError("Unable to log out. Please try again.");
+      setShowLogoutModal(false);
+    }
   };
 
   const cancelLogout = () => {
@@ -660,10 +698,10 @@ export default function Reports() {
   };
 
   return (
-    <div className="reports-container">
+    <div className="dashboard-container reports-container">
       {/* Hamburger Menu */}
       <button 
-        className="hamburger-menu"
+        className={`hamburger-menu ${sidebarOpen ? "hidden" : ""}`}
         onClick={() => setSidebarOpen(!sidebarOpen)}
         aria-label="Toggle menu"
         style={{
@@ -680,172 +718,229 @@ export default function Reports() {
       {/* Sidebar Overlay */}
       {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)}></div>}
 
-      {/* Sidebar */}
-      <div className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
-        <div className="profile">
-          <button className="sidebar-close" onClick={() => setSidebarOpen(false)}>×</button>
-          <img src={storedInfo.image || userImg} alt="Admin" />
-          <div>
-            <div className="user-name">{adminInfo.name} {adminInfo.lastName}</div>
-            <div className="role">Administrator</div>
-          </div>
-        </div>
-        <ul>
-          <li><Link to="/dashboard" onClick={() => setSidebarOpen(false)}>Dashboard</Link></li>
-          <li><Link to="/usermanage" onClick={() => setSidebarOpen(false)}>Manage Accounts</Link></li>
-          <li><Link to="/usercontent" onClick={() => setSidebarOpen(false)}>Manage Crop Guides</Link></li>
-          <li><Link to="/managecropcontents" onClick={() => setSidebarOpen(false)}>Manage Crop</Link></li>
-          <li><Link to="/logs" onClick={() => setSidebarOpen(false)}>Activity Log</Link></li>
-          <li className="active"><Link to="/reports" onClick={() => setSidebarOpen(false)}>Reports</Link></li>
-          <li><Link to="/adminprofile" onClick={() => setSidebarOpen(false)}>Profile</Link></li>
-          <li>
-            <Link to="#" onClick={(e) => { handleLogoutClick(e); setSidebarOpen(false); }}>
-              Logout
-            </Link>
-          </li>
-        </ul>
-      </div>
+      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
+        <button
+          className="sidebar-close"
+          onClick={() => setSidebarOpen(false)}
+          aria-label="Close menu"
+        >
+          ×
+        </button>
+        <Link className="dashboard-brand" to="/dashboard" onClick={() => setSidebarOpen(false)}>
+          <span className="dashboard-brand-mark"><ReportsIcon name="leaf" /></span>
+          <span>
+            <strong>CropsGuide</strong>
+            <small>Admin Portal</small>
+          </span>
+        </Link>
 
-      <div className="report-main">
-        <h2 style={{ marginBottom: "5px", color: "#3d6414" }}>Reports</h2>
-        <p>Summaries of all activities</p>
-        <p className="report-date">
-          {new Date().toLocaleDateString("en-US", {
-            weekday: "long", year: "numeric", month: "long", day: "numeric",
-          })}
-        </p>
+        <nav className="dashboard-nav" aria-label="Main navigation">
+          <Link className="dashboard-nav-item" to="/dashboard" onClick={() => setSidebarOpen(false)}>
+            <ReportsIcon name="home" /><span>Dashboard</span>
+          </Link>
+          <Link className="dashboard-nav-item" to="/usermanage" onClick={() => setSidebarOpen(false)}>
+            <ReportsIcon name="users" /><span>Manage Accounts</span>
+          </Link>
+          <Link className="dashboard-nav-item" to="/usercontent" onClick={() => setSidebarOpen(false)}>
+            <ReportsIcon name="leaf" /><span>Manage Crop Guides</span>
+          </Link>
+          <Link className="dashboard-nav-item" to="/managecropcontents" onClick={() => setSidebarOpen(false)}>
+            <ReportsIcon name="crop" /><span>Manage Crop</span>
+          </Link>
+          <Link className="dashboard-nav-item" to="/logs" onClick={() => setSidebarOpen(false)}>
+            <ReportsIcon name="activity" /><span>Activity Log</span>
+          </Link>
+          <Link className="dashboard-nav-item active" to="/reports" onClick={() => setSidebarOpen(false)}>
+            <ReportsIcon name="chart" /><span>Reports</span>
+          </Link>
+        </nav>
+
+        <div className="dashboard-sidebar-footer">
+          <Link className="dashboard-admin" to="/adminprofile" onClick={() => setSidebarOpen(false)}>
+            <img src={storedInfo.image || defaultImg} alt="" />
+            <span>
+              <strong>{`${adminInfo.name || ""} ${adminInfo.lastName || ""}`.trim() || "Admin"}</strong>
+              <small>Administrator</small>
+            </span>
+          </Link>
+          <button
+            type="button"
+            className="dashboard-logout"
+            onClick={(event) => {
+              handleLogoutClick(event);
+              setSidebarOpen(false);
+            }}
+          >
+            <ReportsIcon name="logout" /><span>Logout</span>
+          </button>
+        </div>
+      </aside>
+
+      <main className="report-main">
+        <header className="reports-header">
+          <h1>Reports</h1>
+          <p>Summaries of all activities</p>
+        </header>
 
         <div className="filter-wrapper">
-          <label>User: </label>
-          <select value={selectedUser} onChange={(e) => setSelectedUser(e.target.value)}>
+          <label htmlFor="report-user-filter">User:</label>
+          <select
+            id="report-user-filter"
+            value={selectedUser}
+            onChange={(e) => setSelectedUser(e.target.value)}
+          >
             <option value="all">All Users</option>
-            {registeredAccounts.map(u => (
-              <option key={u.uid} value={u.uid}>{u.name}</option>
+            {registeredAccounts.map((user) => (
+              <option key={user.uid} value={user.uid}>{user.name}</option>
             ))}
           </select>
 
-          <label>From:</label>
-          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          <label htmlFor="report-start-date">From:</label>
+          <input
+            id="report-start-date"
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+          />
 
-          <label>To:</label>
-          <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+          <label htmlFor="report-end-date">To:</label>
+          <input
+            id="report-end-date"
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+          />
 
-          <button onClick={fetchReports}>Apply Filters</button>
+          <button onClick={fetchReports} disabled={reportLoading}>Apply Filters</button>
         </div>
 
         <div className="reports-searchbar">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m16 16 5 5" />
+          </svg>
           <input
             type="text"
-            placeholder="Search by name or email..."
+            placeholder="Search for names, emails..."
+            aria-label="Search for names or emails"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
 
-        {/* Desktop Table */}
-        <div className="table-container">
-          <table className="report-table desktop-table">
-            <thead>
-              <tr style={{ background: "#316109", color: "#fff" }}>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Date Created</th>
-                <th>Total Harvested (kg)</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {currentRows.length > 0 ? (
-                currentRows.map((entry, index) => (
-                  <tr key={index}>
-                    <td>{entry.name}</td>
-                    <td>{entry.email}</td>
-                    <td>{entry.createdAt}</td>
-                    <td>{entry.harvested}</td>
-                    <td>
-                      <button
-                        className="report-action-btn"
-                        onClick={() => setViewingUser(entry)}
-                      >
-                        View
-                      </button>
+        <section className="reports-records" aria-labelledby="reports-records-title">
+          <div className="reports-records-heading">
+            <h2 id="reports-records-title">Overall Analytics Records</h2>
+            <label className="reports-period-label" htmlFor="report-period">Period:</label>
+            <select
+              id="report-period"
+              className="reports-period"
+              value={selectedPeriod}
+              onChange={(event) => setSelectedPeriod(event.target.value)}
+              aria-label="Filter harvest totals by period"
+            >
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+              <option value="all">All Time</option>
+            </select>
+          </div>
+
+          <div className="table-container">
+            <table className="report-table">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Date Created</th>
+                  <th scope="col">Total Harvested (kg)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {currentRows.length > 0 ? (
+                  currentRows.map((entry) => (
+                    <tr
+                      key={entry.uid}
+                      className="reports-record-row"
+                      onClick={() => setViewingUser(entry)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          setViewingUser(entry);
+                        }
+                      }}
+                      tabIndex={0}
+                      aria-label={`View report for ${entry.name}`}
+                    >
+                      <td>{entry.name}</td>
+                      <td>{entry.email}</td>
+                      <td>{entry.createdAt}</td>
+                      <td>{entry.harvested}</td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td className="reports-empty" colSpan={4}>
+                      {reportLoading
+                        ? "Loading reports..."
+                        : reportError
+                        ? "Unable to load report records. Please try again."
+                          : "No accounts found."}
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={5} style={{ textAlign: "center", color: "#888" }}>
-                    No accounts found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-
-          {/* Mobile Cards */}
-          <div className="mobile-cards">
-            {currentRows.length > 0 ? (
-              currentRows.map((entry, index) => (
-                <div key={index} className="report-card">
-                  <div className="report-card-header">
-                    <h3 className="report-user-mobile">{entry.name}</h3>
-                    <span className="report-harvest-badge">{entry.harvested} kg</span>
-                  </div>
-                  
-                  <div className="report-card-body">
-                    <div className="report-detail">
-                      <span className="detail-label">Email:</span>
-                      <span className="detail-value">{entry.email}</span>
-                    </div>
-                    <div className="report-detail">
-                      <span className="detail-label">Date Created:</span>
-                      <span className="detail-value">{entry.createdAt}</span>
-                    </div>
-                    <div className="report-detail">
-                      <span className="detail-label">Total Harvested:</span>
-                      <span className="detail-value">{entry.harvested} kg</span>
-                    </div>
-                  </div>
-
-                  <div className="report-card-actions">
-                    <button
-                      className="report-action-btn mobile-btn"
-                      onClick={() => setViewingUser(entry)}
-                    >
-                      View Details
-                    </button>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="no-reports-message">
-                <p>No accounts found.</p>
-              </div>
-            )}
+                )}
+              </tbody>
+            </table>
           </div>
-        </div>
-        <div className="pagination">
+
+          <div className="reports-table-footer">
+            <span className="reports-count">
+              Showing {firstVisibleRow}–{lastVisibleRow} of {filteredAndSearchedAccounts.length}
+            </span>
+            <nav className="pagination" aria-label="Report pages">
+              <button
+                className="pagination-btn"
+                onClick={() => setCurrentPage((page) => page - 1)}
+                disabled={currentPage === 1}
+                aria-label="Previous page"
+              >
+                ‹
+              </button>
+              {visiblePages.map((page) => (
+                <button
+                  key={page}
+                  className={`pagination-btn ${currentPage === page ? "current-page" : ""}`}
+                  onClick={() => setCurrentPage(page)}
+                  aria-label={`Page ${page}`}
+                  aria-current={currentPage === page ? "page" : undefined}
+                >
+                  {page}
+                </button>
+              ))}
+              <button
+                className="pagination-btn"
+                onClick={() => setCurrentPage((page) => page + 1)}
+                disabled={currentPage === totalPages || totalPages === 0}
+                aria-label="Next page"
+              >
+                ›
+              </button>
+            </nav>
+          </div>
+        </section>
+
+        <div className="print-button-wrapper">
           <button
-            className="pagination-btn"
-            onClick={() => setCurrentPage((p) => p - 1)}
-            disabled={currentPage === 1}
+            className="report-print-btn"
+            onClick={handlePrint}
+            disabled={reportLoading || !analyticsData}
           >
-            Previous
-          </button>
-          <span className="pagination-info">
-            Page {currentPage} of {totalPages}
-          </span>
-          <button
-            className="pagination-btn"
-            onClick={() => setCurrentPage((p) => p + 1)}
-            disabled={currentPage === totalPages || totalPages === 0}
-          >
-            Next
+            Print Overall Report
           </button>
         </div>
+        {reportError && <p className="reports-error" role="alert">{reportError}</p>}
 
         {analyticsData && (
-          <div className="analytics-grid">
+          <div className="analytics-grid reports-chart-renderer" aria-hidden="true">
             <div className="analytics-card">
               <h3>Harvests Per Day (Last 7 Days)</h3>
               <div className="chart-wrapper">
@@ -1136,14 +1231,6 @@ export default function Reports() {
           </div>
         )}
 
-        <DashboardAnalytics fromDate={startDate} toDate={endDate} />
-
-        <div className="print-button-wrapper">
-          <button className="report-print-btn" onClick={handlePrint}>
-            Print Overall Report
-          </button>
-        </div>
-
         {/* User Details Modal */}
         {viewingUser && (
           <div className="modal-overlay" onClick={() => setViewingUser(null)}>
@@ -1160,8 +1247,9 @@ export default function Reports() {
                 <button
                   className="report-print-btn"
                   onClick={() => handlePrintUser(viewingUser)}
+                  disabled={userReportLoading}
                 >
-                  Print This User Report
+                  {userReportLoading ? "Preparing Report..." : "Print This User Report"}
                 </button>
               </div>
             </div>
@@ -1199,7 +1287,7 @@ export default function Reports() {
             </div>
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }

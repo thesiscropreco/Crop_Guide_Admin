@@ -1,0 +1,129 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && (
+          request.auth.uid == "cVTfEGezNLY7hRjekRBF3W11K3j2"
+          || (
+            request.auth.token.email == "thesiscropreco@gmail.com"
+            && request.auth.token.email_verified == true
+          )
+        );
+    }
+
+    function ownsResource() {
+      return signedIn()
+        && resource.data.userId == request.auth.uid;
+    }
+
+    function ownsNewResource() {
+      return signedIn()
+        && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.status == "Pending"
+        && request.resource.data.email == request.auth.token.email;
+
+      allow read: if signedIn()
+        && (
+          request.auth.uid == userId
+          || isAdmin()
+        );
+
+      allow update: if (
+        request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            "firstName",
+            "lastName",
+            "mobile",
+            "mobileNumber",
+            "location",
+            "image",
+            "dateOfBirth"
+          ])
+      )
+      || (
+        isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["status", "denialReason", "denialDate"])
+        && request.resource.data.status in ["Pending", "Verified", "Denied"]
+      );
+
+      allow delete: if false;
+    }
+
+    match /lots/{lotId} {
+      allow create: if ownsNewResource();
+      allow read, delete: if ownsResource();
+      allow update: if ownsResource()
+        && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /harvested_crops/{harvestId} {
+      allow create: if ownsNewResource();
+      allow read: if ownsResource() || isAdmin();
+      allow delete: if ownsResource();
+      allow update: if ownsResource()
+        && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /farmer_log/{logId} {
+      allow create: if signedIn()
+        && (
+          isAdmin()
+          || request.resource.data.userId == request.auth.uid
+        );
+
+      allow read: if signedIn()
+        && (
+          isAdmin()
+          || resource.data.userId == request.auth.uid
+        );
+
+      allow update, delete: if false;
+    }
+
+    match /expenses/{expenseId} {
+      allow read: if ownsResource();
+      allow write: if false;
+    }
+
+    match /crop_name/{cropNameId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /crop_type_list/{cropTypeId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /guide_data/{guideId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /crops/{cropId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /cavite_crops/{cropId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
