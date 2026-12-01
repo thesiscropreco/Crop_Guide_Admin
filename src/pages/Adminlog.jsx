@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import "../css/Adminlog.css";
-import Logo from "../images/newlogo.png";
+import Logo from "../images/logoOnly.png";
 import Background from "../images/fa.jpg";
 import { useNavigate } from "react-router-dom";
 import { signInWithEmailAndPassword } from "firebase/auth";

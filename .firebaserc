@@ -1,12 +1,15 @@
 {
   "projects": {
-    "default": "farmtech-397e0"
+    "default": "cropguide-ab132"
   },
   "targets": {
-    "farmtech-397e0": {
+    "cropguide-ab132": {
       "hosting": {
-        "admin": ["farmtech-admin-e0dbd"]
+        "admin": [
+          "cropguide-ab132"
+        ]
       }
     }
-  }
+  },
+  "etags": {}
 }

@@ -110,8 +110,24 @@ const colors = [
 const getDate = (value) => {
   if (value?.toDate) return value.toDate();
   if (!value) return null;
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    const [y, m, d] = value.trim().split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const normalizeCropType = (raw) => {
+  const value = (raw || "").trim();
+  if (cropTypes.includes(value)) return value;
+  const key = value.toLowerCase();
+  if (key.includes("gulay") || key.includes("vegetable")) return cropTypes[0];
+  if (key.includes("legum") || key.includes("pulse")) return cropTypes[1];
+  if (key.includes("pampalasa") || key.includes("spice") || key.includes("herb")) return cropTypes[2];
+  if (key.includes("prutas") || key.includes("fruit")) return cropTypes[3];
+  if (key.includes("ugat") || key.includes("root") || key.includes("tuber")) return cropTypes[4];
+  return null;
 };
 
 const isWithinDateRange = (date, fromDate, toDate) => {
@@ -207,35 +223,35 @@ const DashboardAnalytics = ({ fromDate = "", toDate = "", compact = false }) => 
           }
         });
 
-        harvestSnapshot?.forEach((cropDoc) => {
-          const crop = cropDoc.data();
-          const cropType = (crop.cropType || "").trim();
-          const location = userLocations.get(crop.userId);
-          const harvestedDate =
-            getDate(crop.harvestedDate) || getDate(crop.date);
-          const kilos = Number(crop.harvestedKilos) || 0;
+     harvestSnapshot?.forEach((cropDoc) => {
+  const crop = cropDoc.data();
+  const cropType = normalizeCropType(crop.cropType || crop.category);
+  const location = userLocations.get(crop.userId);
+  const harvestedDate = getDate(crop.harvestedDate) || getDate(crop.date);
+  const kilos =
+    parseFloat(String(crop.harvestedKilos ?? "").replace(/,/g, "")) || 0;
 
-          if (
-            !cropTypes.includes(cropType) ||
-            (fromDate || toDate) &&
-              !isWithinDateRange(harvestedDate, fromDate, toDate)
-          ) {
-            return;
-          }
+  if ((fromDate || toDate) && !isWithinDateRange(harvestedDate, fromDate, toDate)) {
+    return;
+  }
 
-          if (harvestedDate) harvestRecords.push({ date: harvestedDate, kilos });
+  // Weekly / monthly / yearly totals count every harvest, whatever its type
+  if (harvestedDate) harvestRecords.push({ date: harvestedDate, kilos });
 
-          const harvestLocation = harvestLocations.find(
-            (item) => item.toUpperCase() === location
-          );
-          if (harvestLocation) {
-            municipalityCropTotals[harvestLocation][cropType] += kilos;
-          }
+  // The per-crop-type charts still need a recognised type
+  if (!cropType) return;
 
-          if (harvestedDate) {
-            monthlyCropTotals[cropType][harvestedDate.getMonth()] += kilos;
-          }
-        });
+  const harvestLocation = harvestLocations.find(
+    (item) => item.toUpperCase() === location
+  );
+  if (harvestLocation) {
+    municipalityCropTotals[harvestLocation][cropType] += kilos;
+  }
+
+  if (harvestedDate) {
+    monthlyCropTotals[cropType][harvestedDate.getMonth()] += kilos;
+  }
+});
 
         const municipalityChart = {
           labels: harvestLocations,
